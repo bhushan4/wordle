@@ -11,9 +11,9 @@
     --glass-shadow: rgba(0, 0, 0, 0.25);
     --text: #f4f6fb;
     --text-dim: rgba(244, 246, 251, 0.65);
-    --correct: #58a96b;
-    --present: #c9a227;
-    --absent: rgba(255, 255, 255, 0.06);
+    --correct: #538d4e;
+    --present: #b59f3b;
+    --absent: #3a3a3c;
     --tile-border: rgba(255, 255, 255, 0.22);
   }
 
@@ -49,6 +49,52 @@
     filter: blur(60px);
     opacity: 0.55;
     will-change: transform;
+  }
+
+  /* ---------- Floating particles ---------- */
+  .particle {
+    position: fixed;
+    z-index: -1;
+    border-radius: 50%;
+    background: rgba(255, 255, 255, 0.15);
+    pointer-events: none;
+    animation: particleFloat linear infinite;
+  }
+  @keyframes particleFloat {
+    0%   { transform: translateY(0) translateX(0); opacity: 0; }
+    10%  { opacity: 1; }
+    90%  { opacity: 1; }
+    100% { transform: translateY(-100vh) translateX(40px); opacity: 0; }
+  }
+
+  /* ---------- Geometric rings ---------- */
+  .ring {
+    position: fixed;
+    z-index: -1;
+    border-radius: 50%;
+    border: 1px solid rgba(255, 255, 255, 0.06);
+    pointer-events: none;
+    animation: ringPulse ease-in-out infinite;
+  }
+  @keyframes ringPulse {
+    0%, 100% { transform: rotate(0deg) scale(1); opacity: 0.4; }
+    50%      { transform: rotate(180deg) scale(1.15); opacity: 0.08; }
+  }
+
+  /* ---------- Drifting lines ---------- */
+  .drift-line {
+    position: fixed;
+    z-index: -1;
+    height: 1px;
+    background: linear-gradient(90deg, transparent, rgba(255, 255, 255, 0.07), transparent);
+    pointer-events: none;
+    animation: lineDrift linear infinite;
+  }
+  @keyframes lineDrift {
+    0%   { transform: translateX(-100%); opacity: 0; }
+    10%  { opacity: 1; }
+    90%  { opacity: 1; }
+    100% { transform: translateX(100vw); opacity: 0; }
   }
 
   /* ---------- Layout ---------- */
@@ -139,15 +185,19 @@
     transition: transform 0.12s ease, background 0.3s ease, border-color 0.3s ease;
   }
   .tile.filled { border-color: rgba(255, 255, 255, 0.45); animation: pop 0.12s ease; }
+  .tile.active { border-color: rgba(255, 255, 255, 0.6); animation: pulse 1.2s ease-in-out infinite; }
   .tile.correct { background: var(--correct); border-color: var(--correct); color: #fff; }
   .tile.present { background: var(--present); border-color: var(--present); color: #fff; }
-  .tile.absent  { background: var(--absent); border-color: rgba(255,255,255,0.08); color: var(--text-dim); }
+  .tile.absent  { background: var(--absent); border-color: var(--absent); color: var(--text-dim); }
   .tile.reveal { animation: flip 0.5s ease forwards; }
 
   @keyframes pop { 0% { transform: scale(1); } 50% { transform: scale(1.08); } 100% { transform: scale(1); } }
+  @keyframes pulse { 0%,100% { border-color: rgba(255,255,255,0.3); } 50% { border-color: rgba(255,255,255,0.7); } }
   @keyframes flip { 0% { transform: rotateX(0); } 50% { transform: rotateX(90deg); } 100% { transform: rotateX(0); } }
   @keyframes shake { 0%,100%{transform:translateX(0)} 20%,60%{transform:translateX(-6px)} 40%,80%{transform:translateX(6px)} }
+  @keyframes bounce { 0%,100%{transform:translateY(0)} 50%{transform:translateY(-12px)} }
   .row.shake { animation: shake 0.4s ease; }
+  .tile.win { animation: bounce 0.5s ease; }
 
   /* ---------- Keyboard ---------- */
   .keyboard {
@@ -176,11 +226,111 @@
     user-select: none;
     transition: transform 0.08s ease, background 0.3s ease;
   }
+  .key:hover { background: rgba(255,255,255,0.15); }
   .key:active { transform: scale(0.94); }
   .key.wide { flex: 1.5; font-size: 0.7rem; }
   .key.correct { background: var(--correct); border-color: var(--correct); }
+  .key.correct:hover { background: #639e57; }
   .key.present { background: var(--present); border-color: var(--present); }
-  .key.absent { background: rgba(255,255,255,0.03); color: var(--text-dim); }
+  .key.present:hover { background: #c5af4b; }
+  .key.absent { background: var(--absent); border-color: var(--absent); color: var(--text-dim); }
+  .key.absent:hover { background: #4a4a4c; }
+
+  /* ---------- Hint ---------- */
+  .hint {
+    font-size: 0.85rem;
+    color: var(--text-dim);
+    letter-spacing: 0.5px;
+    text-align: center;
+    padding: 6px 16px;
+    border-radius: 10px;
+    background: rgba(255,255,255,0.05);
+    border: 1px dashed rgba(255,255,255,0.15);
+    animation: hintPulse 2s ease-in-out infinite;
+    transition: opacity 0.4s ease;
+  }
+  .hint.hidden { opacity: 0; pointer-events: none; }
+  @keyframes hintPulse { 0%,100%{opacity:0.7} 50%{opacity:1} }
+
+  /* ---------- Color Legend ---------- */
+  .legend {
+    display: flex;
+    gap: 14px;
+    justify-content: center;
+    padding: 6px 16px;
+    border-radius: 10px;
+    background: rgba(255,255,255,0.04);
+    border: 1px solid rgba(255,255,255,0.1);
+  }
+  .legend-item {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    font-size: 0.65rem;
+    text-transform: uppercase;
+    letter-spacing: 0.8px;
+    color: var(--text-dim);
+  }
+  .legend-dot {
+    width: 12px;
+    height: 12px;
+    border-radius: 3px;
+  }
+  .legend-dot.correct { background: var(--correct); }
+  .legend-dot.present { background: var(--present); }
+  .legend-dot.absent  { background: var(--absent); }
+
+  /* ---------- Hints ---------- */
+  .hints-bar {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    width: 100%;
+    max-width: 520px;
+  }
+  .hint-btn {
+    flex-shrink: 0;
+    padding: 7px 14px;
+    border: 1px solid var(--glass-border);
+    border-radius: 10px;
+    background: var(--glass-bg);
+    backdrop-filter: blur(12px);
+    -webkit-backdrop-filter: blur(12px);
+    color: var(--text);
+    font-size: 0.75rem;
+    font-weight: 600;
+    text-transform: uppercase;
+    letter-spacing: 0.5px;
+    cursor: pointer;
+    transition: transform 0.08s ease, background 0.2s ease;
+  }
+  .hint-btn:hover { background: rgba(255,255,255,0.12); }
+  .hint-btn:active { transform: scale(0.95); }
+  .hint-btn:disabled { opacity: 0.35; cursor: default; }
+  .hint-btn:disabled:hover { background: var(--glass-bg); }
+  .hint-text {
+    flex: 1;
+    font-size: 0.78rem;
+    color: var(--text-dim);
+    line-height: 1.4;
+    padding: 6px 12px;
+    border-radius: 10px;
+    background: rgba(255,255,255,0.04);
+    border: 1px solid rgba(255,255,255,0.08);
+    min-height: 34px;
+    display: flex;
+    align-items: center;
+  }
+  .hint-text:empty::before {
+    content: "Click hint for a clue (2 max)";
+    opacity: 0.5;
+  }
+  .hint-count {
+    flex-shrink: 0;
+    font-size: 0.65rem;
+    color: var(--text-dim);
+    letter-spacing: 0.5px;
+  }
 
   /* ---------- Toast + Modal ---------- */
   .toast {
@@ -291,7 +441,21 @@
       </div>
     </header>
 
+    <div class="hint" id="hint">Type a 5-letter word to begin</div>
+
     <div class="board" id="board"></div>
+
+    <div class="legend">
+      <span class="legend-item"><span class="legend-dot correct"></span>Correct</span>
+      <span class="legend-item"><span class="legend-dot present"></span>Wrong spot</span>
+      <span class="legend-item"><span class="legend-dot absent"></span>Not in word</span>
+    </div>
+
+    <div class="hints-bar">
+      <button class="hint-btn" id="hintBtn">Hint</button>
+      <div class="hint-text" id="hintText"></div>
+      <span class="hint-count" id="hintCount">0 / 2</span>
+    </div>
 
     <div class="keyboard" id="keyboard"></div>
   </div>
@@ -306,6 +470,7 @@
         <div>Time<b id="modalTime">0:00</b></div>
         <div>Wrong<b id="modalWrong">0</b></div>
         <div>Guesses<b id="modalGuesses">0</b></div>
+        <div>Hints<b id="modalHints">0</b></div>
       </div>
       <button class="btn" id="playAgain">Play Again</button>
     </div>
@@ -315,11 +480,23 @@
 (function () {
   "use strict";
 
-  // ---- Word list (answers + valid guesses) ----
+  // ---- Word list (answers) — guesses validated via Dictionary API ----
   const WORDS = ["about","above","abuse","actor","acute","admit","adopt","adult","after","again","agent","agree","ahead","alarm","album","alert","alike","alive","allow","alone","along","alter","among","anger","angle","angry","apart","apple","apply","arena","argue","arise","array","aside","asset","audio","audit","avoid","award","aware","badly","baker","bases","basic","beach","began","begin","begun","being","below","bench","billy","birth","black","blame","blank","blind","block","blood","board","boost","booth","bound","brain","brand","brave","bread","break","breed","brief","bring","broad","broke","brown","build","built","buyer","cable","calm","carry","catch","cause","chain","chair","chaos","charm","chart","chase","cheap","check","chest","chief","child","china","chose","civil","claim","class","clean","clear","click","climb","clock","close","cloud","coach","coast","could","count","court","cover","craft","crash","crazy","cream","crime","cross","crowd","crown","crude","curve","cycle","daily","dance","dated","dealt","death","debut","delay","depth","doing","doubt","dozen","draft","drama","drank","drawn","dream","dress","drill","drink","drive","drove","dying","eager","early","earth","eight","elite","empty","enemy","enjoy","enter","entry","equal","error","event","every","exact","exist","extra","faith","false","fault","favor","fiber","field","fifth","fifty","fight","final","first","fixed","flame","flash","fleet","floor","fluid","focus","force","forth","forty","forum","found","frame","frank","fraud","fresh","front","fruit","fully","funny","ghost","giant","given","glass","globe","going","grace","grade","grand","grant","grass","grave","great","green","gross","group","grown","guard","guess","guest","guide","happy","harsh","heart","heavy","hence","horse","hotel","house","human","ideal","image","index","inner","input","issue","japan","jeans","joint","jones","judge","known","label","large","laser","later","laugh","layer","learn","lease","least","leave","legal","lemon","level","lewis","light","limit","links","lives","local","logic","loose","lower","lucky","lunch","lying","magic","major","maker","march","maria","match","maybe","mayor","meant","medal","media","metal","might","minor","minus","mixed","model","money","month","moral","motor","mount","mouse","mouth","moved","movie","music","needs","never","newly","night","noise","north","noted","novel","nurse","occur","ocean","offer","often","order","other","ought","paint","panel","paper","party","peace","penny","phase","phone","photo","piano","piece","pilot","pitch","place","plain","plane","plant","plate","point","pound","power","press","price","pride","prime","print","prior","prize","proof","proud","prove","queen","quick","quiet","quite","radio","raise","range","rapid","ratio","reach","ready","realm","rebel","refer","relax","reply","right","rigid","rival","river","rough","round","route","royal","rural","scale","scene","scope","score","sense","serve","setup","seven","shall","shape","share","sharp","sheet","shelf","shell","shift","shine","shirt","shock","shoot","short","shown","sight","silly","since","sixth","sixty","sized","skill","sleep","slide","small","smart","smile","smoke","snake","solid","solve","sorry","sound","south","space","spare","speak","speed","spend","spent","split","spoke","sport","staff","stage","stake","stand","start","state","steam","steel","stick","still","stock","stone","stood","store","storm","story","strip","stuck","study","stuff","style","sugar","suite","super","sweet","table","taken","taste","taxes","teach","teeth","terry","texas","thank","theft","their","theme","there","these","thick","thing","think","third","those","three","threw","throw","thumb","tiger","tight","timer","tired","title","today","topic","total","touch","tough","tower","track","trade","trail","train","treat","trend","trial","tribe","trick","tried","tries","truck","truly","trust","truth","twice","twist","tying","ultra","uncle","under","undue","union","unity","until","upper","upset","urban","usage","usual","valid","value","video","virus","visit","vital","vocal","voice","waste","watch","water","wheel","where","which","while","white","whole","whose","woman","women","world","worry","worse","worst","worth","would","wound","write","wrong","wrote","yield","young","youth"];
   const WORD_SET = new Set(WORDS);
+  const apiCache = new Set();
+
+  async function isValidGuess(word) {
+    if (WORD_SET.has(word)) return true;
+    if (apiCache.has(word)) return true;
+    try {
+      const res = await fetch("https://api.dictionaryapi.dev/api/v2/entries/en/" + word);
+      if (res.ok) { apiCache.add(word); return true; }
+      return false;
+    } catch { return false; }
+  }
 
   const ROWS = 6, COLS = 5;
+  const MAX_HINTS = 2;
   let answer = "";
   let curRow = 0, curCol = 0;
   let grid = [];          // letters
@@ -327,6 +504,8 @@
   let wrongCount = 0;
   let startTime = null, timerId = null, started = false;
   const keyState = {};    // letter -> best state
+  let hintsUsed = 0;
+  let hintData = null;
 
   // ---- DOM ----
   const boardEl = document.getElementById("board");
@@ -412,14 +591,30 @@
     if (/^[A-Za-z]$/.test(k)) addLetter(k.toUpperCase());
   }
 
+  function updateActiveTile() {
+    boardEl.querySelectorAll(".tile.active").forEach(t => t.classList.remove("active"));
+    if (!gameOver && curRow < ROWS && curCol < COLS) {
+      tileAt(curRow, curCol).classList.add("active");
+    }
+  }
+
+  function hideHint() {
+    const hint = document.getElementById("hint");
+    if (hint && !hint.classList.contains("hidden")) {
+      hint.classList.add("hidden");
+    }
+  }
+
   function addLetter(letter) {
     if (curCol >= COLS) return;
     startTimer();
+    hideHint();
     grid[curRow][curCol] = letter;
     const tile = tileAt(curRow, curCol);
     tile.textContent = letter;
     tile.classList.add("filled");
     curCol++;
+    updateActiveTile();
   }
 
   function deleteLetter() {
@@ -429,12 +624,20 @@
     const tile = tileAt(curRow, curCol);
     tile.textContent = "";
     tile.classList.remove("filled");
+    updateActiveTile();
   }
 
-  function submitGuess() {
+  let checking = false;
+  async function submitGuess() {
+    if (checking) return;
     if (curCol < COLS) { shakeRow(); toast("Not enough letters"); return; }
     const guess = grid[curRow].join("").toLowerCase();
-    if (!WORD_SET.has(guess)) { shakeRow(); toast("Not in word list"); return; }
+    if (guess.length !== COLS) return;
+    checking = true;
+    if (!WORD_SET.has(guess) && !apiCache.has(guess)) toast("Checking…");
+    const valid = await isValidGuess(guess);
+    checking = false;
+    if (!valid) { shakeRow(); toast("Not in word list"); return; }
 
     const result = scoreGuess(guess, answer);
     revealRow(result, guess === answer);
@@ -459,6 +662,7 @@
 
   function revealRow(result, isWin) {
     const r = curRow;
+    boardEl.querySelectorAll(".tile.active").forEach(t => t.classList.remove("active"));
     for (let c = 0; c < COLS; c++) {
       const tile = tileAt(r, c);
       setTimeout(() => {
@@ -473,13 +677,17 @@
     const total = (COLS - 1) * 180 + 500;
     setTimeout(() => {
       if (isWin) {
-        endGame(true);
+        for (let c = 0; c < COLS; c++) {
+          setTimeout(() => tileAt(r, c).classList.add("win"), c * 100);
+        }
+        setTimeout(() => endGame(true), COLS * 100 + 400);
       } else {
         wrongCount++;
         wrongEl.textContent = wrongCount;
         curRow++;
         curCol = 0;
         if (curRow >= ROWS) endGame(false);
+        else updateActiveTile();
       }
     }, total);
   }
@@ -505,13 +713,70 @@
   function endGame(won) {
     gameOver = true;
     clearInterval(timerId);
+    document.getElementById("hintBtn").disabled = true;
     const elapsed = startTime ? Date.now() - startTime : 0;
     document.getElementById("modalTitle").textContent = won ? "You won! 🎉" : "Out of guesses";
     document.getElementById("modalAnswer").textContent = answer;
     document.getElementById("modalTime").textContent = fmt(elapsed);
     document.getElementById("modalWrong").textContent = wrongCount;
     document.getElementById("modalGuesses").textContent = won ? (curRow + 1) : ROWS;
+    document.getElementById("modalHints").textContent = hintsUsed;
     setTimeout(() => overlay.classList.add("show"), 400);
+  }
+
+  async function fetchHintData() {
+    if (hintData) return hintData;
+    try {
+      const res = await fetch("https://api.dictionaryapi.dev/api/v2/entries/en/" + answer);
+      if (res.ok) {
+        const json = await res.json();
+        const entry = json[0];
+        const meanings = entry.meanings || [];
+        const partOfSpeech = meanings.length ? meanings[0].partOfSpeech : null;
+        const definition = meanings.length && meanings[0].definitions.length
+          ? meanings[0].definitions[0].definition : null;
+        hintData = { partOfSpeech, definition };
+      } else {
+        hintData = { partOfSpeech: null, definition: null };
+      }
+    } catch {
+      hintData = { partOfSpeech: null, definition: null };
+    }
+    return hintData;
+  }
+
+  async function revealHint() {
+    if (gameOver || hintsUsed >= MAX_HINTS) return;
+    const hintTextEl = document.getElementById("hintText");
+    const hintCountEl = document.getElementById("hintCount");
+    const hintBtnEl = document.getElementById("hintBtn");
+
+    hintBtnEl.disabled = true;
+    hintTextEl.textContent = "Loading…";
+    const data = await fetchHintData();
+
+    hintsUsed++;
+    if (hintsUsed === 1) {
+      hintTextEl.textContent = data.partOfSpeech
+        ? "It's a " + data.partOfSpeech
+        : "Starts with \"" + answer[0].toUpperCase() + "\"";
+    } else {
+      hintTextEl.textContent = data.definition || "Starts with \"" + answer[0].toUpperCase() + "\"";
+    }
+
+    hintCountEl.textContent = hintsUsed + " / " + MAX_HINTS;
+    hintBtnEl.disabled = hintsUsed >= MAX_HINTS;
+  }
+
+  function resetHints() {
+    hintsUsed = 0;
+    hintData = null;
+    const hintTextEl = document.getElementById("hintText");
+    const hintCountEl = document.getElementById("hintCount");
+    const hintBtnEl = document.getElementById("hintBtn");
+    hintTextEl.textContent = "";
+    hintCountEl.textContent = "0 / " + MAX_HINTS;
+    hintBtnEl.disabled = false;
   }
 
   function newGame() {
@@ -523,8 +788,12 @@
     timerEl.textContent = "0:00";
     wrongEl.textContent = "0";
     overlay.classList.remove("show");
+    const hint = document.getElementById("hint");
+    if (hint) hint.classList.remove("hidden");
+    resetHints();
     buildBoard();
     buildKeyboard();
+    updateActiveTile();
   }
 
   // ---- Physical keyboard ----
@@ -537,6 +806,7 @@
 
   document.getElementById("newGame").addEventListener("click", newGame);
   document.getElementById("playAgain").addEventListener("click", newGame);
+  document.getElementById("hintBtn").addEventListener("click", revealHint);
 
   // ---- Floating background blobs ----
   function makeBlobs() {
@@ -567,7 +837,58 @@
     move();
   }
 
+  // ---- Floating particles ----
+  function makeParticles() {
+    for (let i = 0; i < 18; i++) {
+      const p = document.createElement("div");
+      p.className = "particle";
+      const size = 2 + Math.random() * 3;
+      p.style.width = p.style.height = size + "px";
+      p.style.left = Math.random() * 100 + "vw";
+      p.style.bottom = -(Math.random() * 20) + "px";
+      p.style.animationDuration = (18 + Math.random() * 22) + "s";
+      p.style.animationDelay = -(Math.random() * 30) + "s";
+      document.body.appendChild(p);
+    }
+  }
+
+  // ---- Geometric rings ----
+  function makeRings() {
+    const sizes = [120, 200, 300];
+    const positions = [
+      { left: "8%", top: "15%" },
+      { right: "10%", top: "55%" },
+      { left: "45%", bottom: "12%" },
+    ];
+    sizes.forEach((s, i) => {
+      const r = document.createElement("div");
+      r.className = "ring";
+      r.style.width = r.style.height = s + "px";
+      Object.assign(r.style, positions[i]);
+      r.style.animationDuration = (20 + i * 8) + "s";
+      r.style.animationDelay = -(i * 5) + "s";
+      document.body.appendChild(r);
+    });
+  }
+
+  // ---- Drifting horizontal lines ----
+  function makeDriftLines() {
+    for (let i = 0; i < 4; i++) {
+      const l = document.createElement("div");
+      l.className = "drift-line";
+      l.style.width = (80 + Math.random() * 160) + "px";
+      l.style.top = (15 + Math.random() * 70) + "%";
+      l.style.left = "0";
+      l.style.animationDuration = (22 + Math.random() * 18) + "s";
+      l.style.animationDelay = -(Math.random() * 30) + "s";
+      document.body.appendChild(l);
+    }
+  }
+
   makeBlobs();
+  makeParticles();
+  makeRings();
+  makeDriftLines();
   newGame();
 })();
 </script>
