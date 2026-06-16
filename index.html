@@ -1,0 +1,575 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+<title>Glass Wordle</title>
+<style>
+  :root {
+    --glass-bg: rgba(255, 255, 255, 0.08);
+    --glass-border: rgba(255, 255, 255, 0.18);
+    --glass-shadow: rgba(0, 0, 0, 0.25);
+    --text: #f4f6fb;
+    --text-dim: rgba(244, 246, 251, 0.65);
+    --correct: #58a96b;
+    --present: #c9a227;
+    --absent: rgba(255, 255, 255, 0.06);
+    --tile-border: rgba(255, 255, 255, 0.22);
+  }
+
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+
+  html, body {
+    height: 100%;
+    font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+    color: var(--text);
+    overflow: hidden;
+    background: #0b0f1f;
+  }
+
+  /* ---------- Animated background ---------- */
+  .bg {
+    position: fixed;
+    inset: 0;
+    z-index: -2;
+    background: linear-gradient(125deg, #1a1040, #0b1f3a, #06243a, #2a0f3a);
+    background-size: 400% 400%;
+    animation: gradientShift 28s ease infinite;
+  }
+  @keyframes gradientShift {
+    0%   { background-position: 0% 50%; }
+    50%  { background-position: 100% 50%; }
+    100% { background-position: 0% 50%; }
+  }
+
+  .blob {
+    position: fixed;
+    z-index: -1;
+    border-radius: 50%;
+    filter: blur(60px);
+    opacity: 0.55;
+    will-change: transform;
+  }
+
+  /* ---------- Layout ---------- */
+  .wrap {
+    height: 100%;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: flex-start;
+    padding: 16px 12px 20px;
+    gap: 14px;
+  }
+
+  header {
+    width: 100%;
+    max-width: 520px;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    backdrop-filter: blur(16px) saturate(140%);
+    -webkit-backdrop-filter: blur(16px) saturate(140%);
+    background: var(--glass-bg);
+    border: 1px solid var(--glass-border);
+    border-radius: 18px;
+    padding: 12px 18px;
+    box-shadow: 0 8px 32px var(--glass-shadow);
+  }
+
+  h1 {
+    font-size: 1.25rem;
+    font-weight: 700;
+    letter-spacing: 0.5px;
+    background: linear-gradient(90deg, #fff, #b9d4ff);
+    -webkit-background-clip: text;
+    background-clip: text;
+    -webkit-text-fill-color: transparent;
+  }
+
+  .stats { display: flex; gap: 10px; }
+
+  .stat {
+    text-align: center;
+    min-width: 64px;
+    padding: 6px 10px;
+    border-radius: 12px;
+    background: rgba(255, 255, 255, 0.06);
+    border: 1px solid var(--glass-border);
+  }
+  .stat .label {
+    font-size: 0.6rem;
+    text-transform: uppercase;
+    letter-spacing: 1px;
+    color: var(--text-dim);
+  }
+  .stat .value {
+    font-size: 1.05rem;
+    font-weight: 700;
+    font-variant-numeric: tabular-nums;
+  }
+
+  /* ---------- Board ---------- */
+  .board {
+    display: grid;
+    grid-template-rows: repeat(6, 1fr);
+    gap: 7px;
+    padding: 18px;
+    border-radius: 22px;
+    backdrop-filter: blur(20px) saturate(150%);
+    -webkit-backdrop-filter: blur(20px) saturate(150%);
+    background: var(--glass-bg);
+    border: 1px solid var(--glass-border);
+    box-shadow: 0 8px 40px var(--glass-shadow);
+  }
+  .row { display: grid; grid-template-columns: repeat(5, 1fr); gap: 7px; }
+
+  .tile {
+    width: 58px;
+    height: 58px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-size: 1.8rem;
+    font-weight: 700;
+    text-transform: uppercase;
+    border-radius: 12px;
+    border: 2px solid var(--tile-border);
+    background: rgba(255, 255, 255, 0.04);
+    transition: transform 0.12s ease, background 0.3s ease, border-color 0.3s ease;
+  }
+  .tile.filled { border-color: rgba(255, 255, 255, 0.45); animation: pop 0.12s ease; }
+  .tile.correct { background: var(--correct); border-color: var(--correct); color: #fff; }
+  .tile.present { background: var(--present); border-color: var(--present); color: #fff; }
+  .tile.absent  { background: var(--absent); border-color: rgba(255,255,255,0.08); color: var(--text-dim); }
+  .tile.reveal { animation: flip 0.5s ease forwards; }
+
+  @keyframes pop { 0% { transform: scale(1); } 50% { transform: scale(1.08); } 100% { transform: scale(1); } }
+  @keyframes flip { 0% { transform: rotateX(0); } 50% { transform: rotateX(90deg); } 100% { transform: rotateX(0); } }
+  @keyframes shake { 0%,100%{transform:translateX(0)} 20%,60%{transform:translateX(-6px)} 40%,80%{transform:translateX(6px)} }
+  .row.shake { animation: shake 0.4s ease; }
+
+  /* ---------- Keyboard ---------- */
+  .keyboard {
+    width: 100%;
+    max-width: 520px;
+    display: flex;
+    flex-direction: column;
+    gap: 7px;
+    margin-top: auto;
+  }
+  .krow { display: flex; gap: 6px; justify-content: center; }
+  .key {
+    flex: 1;
+    min-width: 0;
+    height: 52px;
+    border: 1px solid var(--glass-border);
+    border-radius: 10px;
+    background: var(--glass-bg);
+    backdrop-filter: blur(12px);
+    -webkit-backdrop-filter: blur(12px);
+    color: var(--text);
+    font-size: 0.85rem;
+    font-weight: 600;
+    text-transform: uppercase;
+    cursor: pointer;
+    user-select: none;
+    transition: transform 0.08s ease, background 0.3s ease;
+  }
+  .key:active { transform: scale(0.94); }
+  .key.wide { flex: 1.5; font-size: 0.7rem; }
+  .key.correct { background: var(--correct); border-color: var(--correct); }
+  .key.present { background: var(--present); border-color: var(--present); }
+  .key.absent { background: rgba(255,255,255,0.03); color: var(--text-dim); }
+
+  /* ---------- Toast + Modal ---------- */
+  .toast {
+    position: fixed;
+    top: 80px;
+    left: 50%;
+    transform: translateX(-50%);
+    padding: 12px 22px;
+    border-radius: 14px;
+    background: rgba(20, 24, 40, 0.7);
+    backdrop-filter: blur(14px);
+    -webkit-backdrop-filter: blur(14px);
+    border: 1px solid var(--glass-border);
+    font-weight: 600;
+    opacity: 0;
+    pointer-events: none;
+    transition: opacity 0.25s ease, transform 0.25s ease;
+    z-index: 20;
+  }
+  .toast.show { opacity: 1; transform: translateX(-50%) translateY(6px); }
+
+  .overlay {
+    position: fixed;
+    inset: 0;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    background: rgba(5, 8, 18, 0.55);
+    backdrop-filter: blur(6px);
+    -webkit-backdrop-filter: blur(6px);
+    opacity: 0;
+    pointer-events: none;
+    transition: opacity 0.3s ease;
+    z-index: 30;
+  }
+  .overlay.show { opacity: 1; pointer-events: auto; }
+  .modal {
+    width: 90%;
+    max-width: 360px;
+    text-align: center;
+    padding: 28px 24px;
+    border-radius: 22px;
+    background: rgba(255, 255, 255, 0.1);
+    backdrop-filter: blur(24px) saturate(160%);
+    -webkit-backdrop-filter: blur(24px) saturate(160%);
+    border: 1px solid var(--glass-border);
+    box-shadow: 0 12px 48px rgba(0,0,0,0.4);
+    transform: scale(0.9);
+    transition: transform 0.3s cubic-bezier(0.2, 0.9, 0.3, 1.2);
+  }
+  .overlay.show .modal { transform: scale(1); }
+  .modal h2 { font-size: 1.6rem; margin-bottom: 6px; }
+  .modal .answer {
+    font-size: 1.1rem;
+    letter-spacing: 3px;
+    text-transform: uppercase;
+    margin: 8px 0 16px;
+    color: #b9d4ff;
+    font-weight: 700;
+  }
+  .modal .summary {
+    display: flex;
+    justify-content: center;
+    gap: 18px;
+    margin-bottom: 20px;
+    color: var(--text-dim);
+  }
+  .modal .summary b { display: block; font-size: 1.3rem; color: var(--text); }
+  .btn {
+    width: 100%;
+    padding: 14px;
+    border: none;
+    border-radius: 14px;
+    font-size: 1rem;
+    font-weight: 700;
+    cursor: pointer;
+    color: #0b0f1f;
+    background: linear-gradient(90deg, #b9d4ff, #e8d4ff);
+    transition: transform 0.1s ease, filter 0.2s ease;
+  }
+  .btn:hover { filter: brightness(1.05); }
+  .btn:active { transform: scale(0.97); }
+  .btn.ghost {
+    background: var(--glass-bg);
+    color: var(--text);
+    border: 1px solid var(--glass-border);
+    margin-top: 0;
+  }
+  header .btn.ghost { width: auto; padding: 8px 14px; font-size: 0.8rem; border-radius: 10px; }
+
+  @media (max-width: 420px) {
+    .tile { width: 48px; height: 48px; font-size: 1.5rem; }
+    .stat { min-width: 56px; }
+    h1 { font-size: 1.05rem; }
+  }
+</style>
+</head>
+<body>
+  <div class="bg"></div>
+
+  <div class="wrap">
+    <header>
+      <h1>Glass Wordle</h1>
+      <div class="stats">
+        <div class="stat"><div class="label">Time</div><div class="value" id="timer">0:00</div></div>
+        <div class="stat"><div class="label">Wrong</div><div class="value" id="wrong">0</div></div>
+        <button class="btn ghost" id="newGame">New</button>
+      </div>
+    </header>
+
+    <div class="board" id="board"></div>
+
+    <div class="keyboard" id="keyboard"></div>
+  </div>
+
+  <div class="toast" id="toast"></div>
+
+  <div class="overlay" id="overlay">
+    <div class="modal">
+      <h2 id="modalTitle">You won!</h2>
+      <div class="answer" id="modalAnswer"></div>
+      <div class="summary">
+        <div>Time<b id="modalTime">0:00</b></div>
+        <div>Wrong<b id="modalWrong">0</b></div>
+        <div>Guesses<b id="modalGuesses">0</b></div>
+      </div>
+      <button class="btn" id="playAgain">Play Again</button>
+    </div>
+  </div>
+
+<script>
+(function () {
+  "use strict";
+
+  // ---- Word list (answers + valid guesses) ----
+  const WORDS = ["about","above","abuse","actor","acute","admit","adopt","adult","after","again","agent","agree","ahead","alarm","album","alert","alike","alive","allow","alone","along","alter","among","anger","angle","angry","apart","apple","apply","arena","argue","arise","array","aside","asset","audio","audit","avoid","award","aware","badly","baker","bases","basic","beach","began","begin","begun","being","below","bench","billy","birth","black","blame","blank","blind","block","blood","board","boost","booth","bound","brain","brand","brave","bread","break","breed","brief","bring","broad","broke","brown","build","built","buyer","cable","calm","carry","catch","cause","chain","chair","chaos","charm","chart","chase","cheap","check","chest","chief","child","china","chose","civil","claim","class","clean","clear","click","climb","clock","close","cloud","coach","coast","could","count","court","cover","craft","crash","crazy","cream","crime","cross","crowd","crown","crude","curve","cycle","daily","dance","dated","dealt","death","debut","delay","depth","doing","doubt","dozen","draft","drama","drank","drawn","dream","dress","drill","drink","drive","drove","dying","eager","early","earth","eight","elite","empty","enemy","enjoy","enter","entry","equal","error","event","every","exact","exist","extra","faith","false","fault","favor","fiber","field","fifth","fifty","fight","final","first","fixed","flame","flash","fleet","floor","fluid","focus","force","forth","forty","forum","found","frame","frank","fraud","fresh","front","fruit","fully","funny","ghost","giant","given","glass","globe","going","grace","grade","grand","grant","grass","grave","great","green","gross","group","grown","guard","guess","guest","guide","happy","harsh","heart","heavy","hence","horse","hotel","house","human","ideal","image","index","inner","input","issue","japan","jeans","joint","jones","judge","known","label","large","laser","later","laugh","layer","learn","lease","least","leave","legal","lemon","level","lewis","light","limit","links","lives","local","logic","loose","lower","lucky","lunch","lying","magic","major","maker","march","maria","match","maybe","mayor","meant","medal","media","metal","might","minor","minus","mixed","model","money","month","moral","motor","mount","mouse","mouth","moved","movie","music","needs","never","newly","night","noise","north","noted","novel","nurse","occur","ocean","offer","often","order","other","ought","paint","panel","paper","party","peace","penny","phase","phone","photo","piano","piece","pilot","pitch","place","plain","plane","plant","plate","point","pound","power","press","price","pride","prime","print","prior","prize","proof","proud","prove","queen","quick","quiet","quite","radio","raise","range","rapid","ratio","reach","ready","realm","rebel","refer","relax","reply","right","rigid","rival","river","rough","round","route","royal","rural","scale","scene","scope","score","sense","serve","setup","seven","shall","shape","share","sharp","sheet","shelf","shell","shift","shine","shirt","shock","shoot","short","shown","sight","silly","since","sixth","sixty","sized","skill","sleep","slide","small","smart","smile","smoke","snake","solid","solve","sorry","sound","south","space","spare","speak","speed","spend","spent","split","spoke","sport","staff","stage","stake","stand","start","state","steam","steel","stick","still","stock","stone","stood","store","storm","story","strip","stuck","study","stuff","style","sugar","suite","super","sweet","table","taken","taste","taxes","teach","teeth","terry","texas","thank","theft","their","theme","there","these","thick","thing","think","third","those","three","threw","throw","thumb","tiger","tight","timer","tired","title","today","topic","total","touch","tough","tower","track","trade","trail","train","treat","trend","trial","tribe","trick","tried","tries","truck","truly","trust","truth","twice","twist","tying","ultra","uncle","under","undue","union","unity","until","upper","upset","urban","usage","usual","valid","value","video","virus","visit","vital","vocal","voice","waste","watch","water","wheel","where","which","while","white","whole","whose","woman","women","world","worry","worse","worst","worth","would","wound","write","wrong","wrote","yield","young","youth"];
+  const WORD_SET = new Set(WORDS);
+
+  const ROWS = 6, COLS = 5;
+  let answer = "";
+  let curRow = 0, curCol = 0;
+  let grid = [];          // letters
+  let gameOver = false;
+  let wrongCount = 0;
+  let startTime = null, timerId = null, started = false;
+  const keyState = {};    // letter -> best state
+
+  // ---- DOM ----
+  const boardEl = document.getElementById("board");
+  const keyboardEl = document.getElementById("keyboard");
+  const timerEl = document.getElementById("timer");
+  const wrongEl = document.getElementById("wrong");
+  const toastEl = document.getElementById("toast");
+  const overlay = document.getElementById("overlay");
+
+  const KEYS = [
+    "Q W E R T Y U I O P".split(" "),
+    "A S D F G H J K L".split(" "),
+    ["Enter", ..."Z X C V B N M".split(" "), "Back"]
+  ];
+
+  function buildBoard() {
+    boardEl.innerHTML = "";
+    grid = [];
+    for (let r = 0; r < ROWS; r++) {
+      const row = document.createElement("div");
+      row.className = "row";
+      row.dataset.r = r;
+      const rowLetters = [];
+      for (let c = 0; c < COLS; c++) {
+        const tile = document.createElement("div");
+        tile.className = "tile";
+        row.appendChild(tile);
+        rowLetters.push("");
+      }
+      boardEl.appendChild(row);
+      grid.push(rowLetters);
+    }
+  }
+
+  function buildKeyboard() {
+    keyboardEl.innerHTML = "";
+    KEYS.forEach(rowKeys => {
+      const krow = document.createElement("div");
+      krow.className = "krow";
+      rowKeys.forEach(k => {
+        const key = document.createElement("button");
+        key.className = "key" + (k === "Enter" || k === "Back" ? " wide" : "");
+        key.textContent = k === "Back" ? "⌫" : k;
+        key.dataset.key = k;
+        key.addEventListener("click", () => handleKey(k));
+        krow.appendChild(key);
+      });
+      keyboardEl.appendChild(krow);
+    });
+  }
+
+  function tileAt(r, c) {
+    return boardEl.children[r].children[c];
+  }
+
+  function startTimer() {
+    if (started) return;
+    started = true;
+    startTime = Date.now();
+    timerId = setInterval(updateTimer, 250);
+  }
+
+  function fmt(ms) {
+    const s = Math.floor(ms / 1000);
+    return Math.floor(s / 60) + ":" + String(s % 60).padStart(2, "0");
+  }
+
+  function updateTimer() {
+    timerEl.textContent = fmt(Date.now() - startTime);
+  }
+
+  function toast(msg) {
+    toastEl.textContent = msg;
+    toastEl.classList.add("show");
+    clearTimeout(toast._t);
+    toast._t = setTimeout(() => toastEl.classList.remove("show"), 1400);
+  }
+
+  function handleKey(k) {
+    if (gameOver) return;
+    if (k === "Enter") return submitGuess();
+    if (k === "Back") return deleteLetter();
+    if (/^[A-Za-z]$/.test(k)) addLetter(k.toUpperCase());
+  }
+
+  function addLetter(letter) {
+    if (curCol >= COLS) return;
+    startTimer();
+    grid[curRow][curCol] = letter;
+    const tile = tileAt(curRow, curCol);
+    tile.textContent = letter;
+    tile.classList.add("filled");
+    curCol++;
+  }
+
+  function deleteLetter() {
+    if (curCol <= 0) return;
+    curCol--;
+    grid[curRow][curCol] = "";
+    const tile = tileAt(curRow, curCol);
+    tile.textContent = "";
+    tile.classList.remove("filled");
+  }
+
+  function submitGuess() {
+    if (curCol < COLS) { shakeRow(); toast("Not enough letters"); return; }
+    const guess = grid[curRow].join("").toLowerCase();
+    if (!WORD_SET.has(guess)) { shakeRow(); toast("Not in word list"); return; }
+
+    const result = scoreGuess(guess, answer);
+    revealRow(result, guess === answer);
+  }
+
+  function scoreGuess(guess, target) {
+    const res = new Array(COLS).fill("absent");
+    const counts = {};
+    for (const ch of target) counts[ch] = (counts[ch] || 0) + 1;
+    // correct first
+    for (let i = 0; i < COLS; i++) {
+      if (guess[i] === target[i]) { res[i] = "correct"; counts[guess[i]]--; }
+    }
+    // present
+    for (let i = 0; i < COLS; i++) {
+      if (res[i] === "correct") continue;
+      const ch = guess[i];
+      if (counts[ch] > 0) { res[i] = "present"; counts[ch]--; }
+    }
+    return res;
+  }
+
+  function revealRow(result, isWin) {
+    const r = curRow;
+    for (let c = 0; c < COLS; c++) {
+      const tile = tileAt(r, c);
+      setTimeout(() => {
+        tile.classList.add("reveal");
+        setTimeout(() => {
+          tile.classList.add(result[c]);
+          updateKey(grid[r][c].toLowerCase(), result[c]);
+        }, 250);
+      }, c * 180);
+    }
+
+    const total = (COLS - 1) * 180 + 500;
+    setTimeout(() => {
+      if (isWin) {
+        endGame(true);
+      } else {
+        wrongCount++;
+        wrongEl.textContent = wrongCount;
+        curRow++;
+        curCol = 0;
+        if (curRow >= ROWS) endGame(false);
+      }
+    }, total);
+  }
+
+  function updateKey(letter, state) {
+    const rank = { absent: 0, present: 1, correct: 2 };
+    const cur = keyState[letter];
+    if (cur && rank[cur] >= rank[state]) return;
+    keyState[letter] = state;
+    const keyEl = keyboardEl.querySelector('[data-key="' + letter.toUpperCase() + '"]');
+    if (keyEl) {
+      keyEl.classList.remove("correct", "present", "absent");
+      keyEl.classList.add(state);
+    }
+  }
+
+  function shakeRow() {
+    const row = boardEl.children[curRow];
+    row.classList.add("shake");
+    setTimeout(() => row.classList.remove("shake"), 400);
+  }
+
+  function endGame(won) {
+    gameOver = true;
+    clearInterval(timerId);
+    const elapsed = startTime ? Date.now() - startTime : 0;
+    document.getElementById("modalTitle").textContent = won ? "You won! 🎉" : "Out of guesses";
+    document.getElementById("modalAnswer").textContent = answer;
+    document.getElementById("modalTime").textContent = fmt(elapsed);
+    document.getElementById("modalWrong").textContent = wrongCount;
+    document.getElementById("modalGuesses").textContent = won ? (curRow + 1) : ROWS;
+    setTimeout(() => overlay.classList.add("show"), 400);
+  }
+
+  function newGame() {
+    answer = WORDS[Math.floor(Math.random() * WORDS.length)];
+    curRow = 0; curCol = 0; gameOver = false; wrongCount = 0;
+    started = false; startTime = null;
+    clearInterval(timerId);
+    for (const k in keyState) delete keyState[k];
+    timerEl.textContent = "0:00";
+    wrongEl.textContent = "0";
+    overlay.classList.remove("show");
+    buildBoard();
+    buildKeyboard();
+  }
+
+  // ---- Physical keyboard ----
+  document.addEventListener("keydown", (e) => {
+    if (overlay.classList.contains("show")) return;
+    if (e.key === "Enter") handleKey("Enter");
+    else if (e.key === "Backspace") handleKey("Back");
+    else if (/^[a-zA-Z]$/.test(e.key)) handleKey(e.key);
+  });
+
+  document.getElementById("newGame").addEventListener("click", newGame);
+  document.getElementById("playAgain").addEventListener("click", newGame);
+
+  // ---- Floating background blobs ----
+  function makeBlobs() {
+    const colors = ["#6a5cff", "#ff5c9d", "#39d0ff", "#ffd166", "#9b5cff"];
+    const n = 5;
+    for (let i = 0; i < n; i++) {
+      const b = document.createElement("div");
+      b.className = "blob";
+      const size = 220 + Math.random() * 260;
+      b.style.width = b.style.height = size + "px";
+      b.style.background = colors[i % colors.length];
+      b.style.left = Math.random() * 100 + "vw";
+      b.style.top = Math.random() * 100 + "vh";
+      document.body.appendChild(b);
+      animateBlob(b);
+    }
+  }
+
+  function animateBlob(b) {
+    function move() {
+      const x = (Math.random() * 90 - 20);
+      const y = (Math.random() * 90 - 20);
+      const dur = 12 + Math.random() * 14;
+      b.style.transition = "transform " + dur + "s ease-in-out";
+      b.style.transform = "translate(" + x + "vw," + y + "vh)";
+      setTimeout(move, dur * 1000);
+    }
+    move();
+  }
+
+  makeBlobs();
+  newGame();
+})();
+</script>
+</body>
+</html>
